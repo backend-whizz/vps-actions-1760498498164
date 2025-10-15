@@ -1,0 +1,37 @@
+
+name: Create VPS (Auto Restart)
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v3
+
+      - name: Setup tmate session
+        run: |
+          Invoke-WebRequest -Uri "https://github.com/tmate-io/tmate/releases/download/2.4.0/tmate-2.4.0-windows-amd64.tar.xz" -OutFile tmate.tar.xz
+          tar -xf tmate.tar.xz
+          $tmatePath = (Get-ChildItem -Path "." -Filter "tmate-*-windows-amd64" -Directory).FullName
+          Start-Process -FilePath "$tmatePath\tmate.exe" -ArgumentList "-S /tmp/tmate.sock new-session -d" -NoNewWindow
+          Start-Sleep -s 5
+          $ssh_connection = "$tmatePath\tmate.exe" -S /tmp/tmate.sock display -p '#{tmate_ssh}'
+          echo "VNC_LINK=$ssh_connection" > remote-link.txt
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add remote-link.txt
+          git commit -m "Add VNC link"
+          git push
+        shell: powershell
+
+      - name: Keep alive
+        run: |
+          while ($true) {
+            Start-Sleep -s 60
+            echo "Workflow is running..."
+          }
+        shell: powershell
